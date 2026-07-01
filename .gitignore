@@ -1,0 +1,23 @@
+.env
+*.db
+.venv/
+frontend/
+__pycache__/
+*.pyc
+.DS_Store
+volumes/
+*.egg-info/
+dist/
+.pytest_cache/
+
+# per-customer source now lives under volumes/<id>/data (volumes/ already ignored)
+# shared cross-customer cargo target
+build_cache/
+# tracked crate build outputs
+tools_sdk/target/
+.mcp.json
+
+# local agent configs (opencode.json holds a live API key)
+opencode.json
+.claude/settings.local.json
+.claude/skills/

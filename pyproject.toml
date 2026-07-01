@@ -1,0 +1,43 @@
+[project]
+name = "whatsapp-agent-platform"
+version = "0.1.0"
+description = "Multi-tenant WhatsApp AI agent platform with Wasm tool isolation"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]>=0.116.0",
+    "uvicorn[standard]>=0.40.0",
+    "pydantic-ai-slim[anthropic,google,groq,web,mcp]>=1.9.0",
+    "supabase>=2.10.0",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+    "pydantic-settings>=2.1.0",
+    "structlog>=24.1.0",
+    "wasmtime>=25.0.0",
+    "pydantic-ai-backend>=0.2.10",
+    "croniter>=6.2.2",
+    "pyjwt>=2.8.0",
+    "pyyaml>=6.0.0",
+    "aiohttp>=3.14.0",
+    "composio>=0.13.1",
+    "cachetools>=5.3.0",
+    "cryptography>=42.0.0",
+    "fastmcp-slim[server]>=3.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "httpx>=0.27.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

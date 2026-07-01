@@ -1,0 +1,16 @@
+services:
+  platform:
+    image: whatsapp-agent-platform:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app/app                  # Python source — live edits without rebuild
+      - ./scripts:/app/scripts          # build_customer_tool.sh — live edits without rebuild
+      - ./tools_sdk:/app/tools_sdk      # Rust SDK crate — live edits without rebuild
+      - ./volumes:/app/volumes          # per-customer: tool/ source + workspace/ data + deployed wasm
+      - ./build_cache:/app/build_cache  # shared cargo target (deps compile once across customers)
+    env_file:
+      - .env
+    environment:
+      - VOLUMES_BASE_PATH=/app/volumes
+    restart: unless-stopped

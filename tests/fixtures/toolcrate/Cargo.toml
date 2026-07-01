@@ -1,0 +1,13 @@
+[package]
+name = "tool_fixture"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_json = "1"
+tools_sdk = { path = "../../../tools_sdk" }
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = true

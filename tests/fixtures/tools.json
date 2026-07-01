@@ -1,0 +1,19 @@
+{
+  "tools": [
+    { "name": "write_file", "description": "Write content to a file in the workspace.",
+      "parameters": { "type": "object", "properties": {
+        "filename": { "type": "string", "description": "Plain filename" },
+        "content": { "type": "string", "description": "Content" } },
+        "required": ["filename", "content"] } },
+    { "name": "save_note", "description": "Append a note.",
+      "parameters": { "type": "object", "properties": {
+        "note": { "type": "string", "description": "The note text" } },
+        "required": ["note"] } },
+    { "name": "get_notes", "description": "Read all notes.",
+      "parameters": { "type": "object", "properties": {} } },
+    { "name": "fetch_auth", "description": "Fetch a URL with the API_KEY bearer token.",
+      "parameters": { "type": "object", "properties": {
+        "url": { "type": "string", "description": "URL" } },
+        "required": ["url"] } }
+  ]
+}

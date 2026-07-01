@@ -1,0 +1,14 @@
+.venv/
+frontend/
+.claude/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.env
+*.db
+volumes/
+build_cache/
+tools_sdk/target/
+.DS_Store
+*.egg-info/
