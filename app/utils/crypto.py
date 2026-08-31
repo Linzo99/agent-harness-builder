@@ -10,6 +10,9 @@ from __future__ import annotations
 from cryptography.fernet import Fernet, InvalidToken
 
 from app.config import settings
+from app.utils.logger import get_logger
+
+logger = get_logger(__name__)
 
 _PREFIX = "enc:"
 
@@ -37,3 +40,17 @@ def decrypt_secret(stored: str) -> str:
         raise RuntimeError(
             "Failed to decrypt a secret — SECRETS_ENCRYPTION_KEY does not match the key it was encrypted with"
         ) from None
+
+
+def safe_decrypt_secret(stored: str, *, name: str = "") -> str | None:
+    """decrypt_secret, but log-and-skip instead of raising.
+
+    A single secret encrypted under a different SECRETS_ENCRYPTION_KEY (key rotation,
+    or a value copied between environments) must not take down an agent's whole secret
+    load. Returns None for the offending secret so the caller can drop just that one.
+    """
+    try:
+        return decrypt_secret(stored)
+    except RuntimeError as exc:
+        logger.error("secret_decrypt_failed", name=name, error=str(exc))
+        return None

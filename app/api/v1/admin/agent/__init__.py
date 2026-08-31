@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.api.v1.deps import get_auth_user, get_current_agent
 from app.config import settings
 from app.context import AgentContext
+from app.services.agent.model import CATALOG, MODEL_API_KEY
 from app.services.database import AgentService, ScheduledMessageService
 from app.utils.agent.build import ensure_crate
 from app.utils.logger import get_logger
@@ -19,7 +20,7 @@ router = APIRouter()
 _init_tasks: set[asyncio.Task] = set()
 
 
-def _serialize(row: dict) -> dict:
+def _serialize(row: dict, *, has_model_key: bool = False) -> dict:
     from app.config import settings
     return {
         "id":            row["id"],
@@ -27,6 +28,8 @@ def _serialize(row: dict) -> dict:
         "name":          row["name"],
         "system_prompt": row["system_prompt"],
         "is_active":     row["is_active"],
+        "model":         row.get("model") or "",
+        "has_model_key": has_model_key,
         "webhook_base": (
             f"{settings.public_base_url.rstrip('/')}/api/v1/webhook/{row['id']}"
         ),
@@ -52,11 +55,20 @@ class AgentPatch(BaseModel):
     name: str | None = None
     system_prompt: str | None = None
     is_active: bool | None = None
+    model: str | None = None
+    model_api_key: str | None = None  # write-only; stored in agent_secrets
 
 
 @router.get("/agent")
 async def get_me(current: dict = Depends(get_current_agent)) -> dict:
-    return _serialize(current)
+    secrets = await AgentService.get_secrets(current["id"])
+    return _serialize(current, has_model_key=MODEL_API_KEY in secrets)
+
+
+@router.get("/agent/models")
+async def list_models(_: dict = Depends(get_current_agent)) -> list[dict]:
+    """The models an agent can be set to (free platform default + BYO-key options)."""
+    return CATALOG
 
 @router.post("/agents", status_code=201)
 async def create_agent(
@@ -76,12 +88,21 @@ async def patch_me(
     body: AgentPatch,
     current: dict = Depends(get_current_agent),
 ) -> dict:
-    updates = {k: v for k, v in body.model_dump().items() if v is not None}
-    if not updates:
-        return _serialize(current)
-    updated = await AgentService.update(current["id"], updates)
+    updates = body.model_dump(exclude_none=True)
+
+    # The api key is write-only: store (or clear) it in agent_secrets, don't persist
+    # it on the agent row. An empty string clears it.
+    api_key = updates.pop("model_api_key", None)
+    if api_key is not None:
+        if api_key.strip():
+            await AgentService.upsert_secret(current["id"], MODEL_API_KEY, api_key.strip())
+        else:
+            await AgentService.delete_secret(current["id"], MODEL_API_KEY)
+
+    updated = await AgentService.update(current["id"], updates) if updates else current
     AgentContext.invalidate_cache(current["id"])
-    return _serialize(updated or current)
+    secrets = await AgentService.get_secrets(current["id"])
+    return _serialize(updated or current, has_model_key=MODEL_API_KEY in secrets)
 
 
 @router.delete("/agent", status_code=204)

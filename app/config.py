@@ -26,17 +26,12 @@ class Settings(BaseSettings):
     # ───────────────────────────── LLM / embeddings ─────────────────────────────
     default_model: str = "groq:openai/gpt-oss-120b"
     groq_api_key: str = ""
-    google_api_key: str = ""
     gemini_embed_key: str = ""
     # Speech-to-text (incoming voice notes) — Groq Whisper
     groq_stt_model: str = "whisper-large-v3-turbo"
 
     # ───────────────────────────── WaMCP (WhatsApp api) ─────────────────────────────
-    wamcp_api_key: str = ""
     wamcp_base_url: str = "https://wapi.lintech.live/api"
-    # HMAC-SHA256 secret WaMCP signs inbound webhooks with (X-Signature-256
-    # header, "sha256=" prefix). Empty = signature check skipped (dev only).
-    wamcp_webhook_secret: str = ""
 
     # ───────────────────────────── Composio ─────────────────────────────
     composio_api_key: str = ""
@@ -51,7 +46,6 @@ class Settings(BaseSettings):
     secrets_encryption_key: str = ""
 
     # ───────────────────────────── Timeouts (seconds) ─────────────────────────────
-    agent_timeout: int = 60
     whatsapp_api_timeout: int = 30
     wasm_timeout: int = 30
     wasm_http_timeout: int = 15      # outbound HTTP from inside Wasm tools

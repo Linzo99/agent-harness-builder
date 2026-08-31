@@ -154,7 +154,9 @@ async def schedule_once(
     """
     from app.services.cron.scheduler import Scheduler
     recipient = to.strip() or ctx.deps.sender
-    job_id = Scheduler.schedule_message(
+    # This tool runs on the event loop → use the async insert (the sync
+    # schedule_message bridges from Wasm worker threads and would deadlock here).
+    job_id = await Scheduler.schedule_message_async(
         agent_id=ctx.deps.agent_id,
         user_phone=recipient,
         message=message,

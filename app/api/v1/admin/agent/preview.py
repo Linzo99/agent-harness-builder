@@ -8,6 +8,7 @@ from pydantic_ai.settings import ModelSettings
 from app.api.v1.deps import get_current_agent
 from app.context import AgentContext
 from app.services.agent.channel.agent import BaseChannelAgent
+from app.services.agent.model import MODEL_API_KEY, resolve_model
 
 router = APIRouter()
 
@@ -28,9 +29,10 @@ async def preview_chat(request: Request, current: dict = Depends(get_current_age
         request,
         deps=deps,
         agent=BaseChannelAgent.agent,
+        capabilities=capabilities or None,
+        model_settings=ModelSettings(timeout=60),
+        usage_limits=UsageLimits(request_limit=100),
         instructions=BaseChannelAgent.get_instructions(ctx),
         toolsets=[FunctionToolset([*base_tools, *wasm_tools])],
-        capabilities=capabilities or None,
-        usage_limits=UsageLimits(request_limit=100),
-        model_settings=ModelSettings(timeout=60),
+        model=resolve_model(ctx.model, ctx.secrets.get(MODEL_API_KEY, "")),
     )

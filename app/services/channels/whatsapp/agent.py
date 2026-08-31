@@ -26,7 +26,8 @@ class WhatsappAgent(BaseChannelAgent):
     @classmethod
     async def process_message(cls, ctx: AgentContext, msg: ChannelMessage) -> None:
         from .utils.client import WhatsappClient
-        WhatsappClient.indicate_typing(msg.client_id, msg.message_id)
         # WaMCP routes replies by the sending WABA — carry it as the account_ref
         ctx.account_ref = msg.client_id
-        await cls.run(ctx, msg.text)
+        with WhatsappClient.authorized(ctx.secrets.get("WAMCP_SECRET_KEY", "")):
+            WhatsappClient.indicate_typing(msg.client_id, msg.message_id)
+            await cls.run(ctx, msg.text)

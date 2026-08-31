@@ -5,6 +5,7 @@ same function serves first-time ingestion and the re-index endpoint.
 """
 from __future__ import annotations
 
+from app.services.database import KnowledgeService
 from app.utils.logger import get_logger
 
 from .chunking import chunk_text
@@ -23,8 +24,6 @@ async def _index_chunks(
     content: str,
     source_url: str | None = None,
 ) -> None:
-    from app.services.database import KnowledgeService
-
     chunks = chunk_text(content)
     embeddings = await EmbeddingService.embed_documents(chunks)
     if len(embeddings) != len(chunks):
@@ -47,8 +46,6 @@ async def _index_chunks(
 
 async def ingest_source(agent_id: str, kb_id: str, source: dict) -> None:
     """Index a single source, updating its state in the KB sources JSONB."""
-    from app.services.database import KnowledgeService
-
     source_uid = source["uid"]
     source_type = source.get("type", "text")
 

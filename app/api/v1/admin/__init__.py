@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from .agent import router as agent_router
 from .agent.builder import router as builder_router
 from .agent.preview import router as preview_router
+from .agent.whatsapp import router as whatsapp_router
 from .agent.stats import router as stats_router
 from .secrets import router as secrets_router
 from .conversations import router as conversations_router
@@ -19,6 +20,7 @@ router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 router.include_router(agent_router)
 router.include_router(builder_router)
 router.include_router(preview_router)
+router.include_router(whatsapp_router)
 router.include_router(stats_router)
 router.include_router(secrets_router)
 router.include_router(conversations_router)

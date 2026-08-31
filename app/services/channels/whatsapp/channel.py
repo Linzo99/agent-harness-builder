@@ -27,9 +27,14 @@ class WhatsAppChannel(BaseChannel):
     name: ClassVar[str] = "whatsapp"
 
     @classmethod
-    def verify_signature(cls, headers, body: bytes) -> bool:
-        secret = settings.wamcp_webhook_secret
-        if not secret:  # not configured → skip (dev only)
+    async def verify_signature(cls, agent_id: str, headers, body: bytes) -> bool:
+        # WaMCP signs each tenant's webhooks with a per-tenant secret, stored per
+        # agent in agent_secrets (WAMCP_WEBHOOK_SECRET) at connect time. No secret
+        # stored → signing not provisioned for this agent yet; trust the event.
+        from .utils.wamcp import WaMCPCredentials
+
+        secret = await WaMCPCredentials.get_webhook_secret(agent_id)
+        if not secret:
             return True
         sig = headers.get("X-Signature-256", "")
         expected = "sha256=" + hmac.new(
@@ -46,7 +51,6 @@ class WhatsAppChannel(BaseChannel):
             return
 
         client_id = event.get("client_id")
-        ChannelConnectionService.upsert(agent_id, cls.name, client_id)
 
         try:
             update = resolve_update(event.get("payload", {}), client_id=client_id)
@@ -58,28 +62,32 @@ class WhatsAppChannel(BaseChannel):
             return
 
         if isinstance(update, MessageStatus):
-            await cls._handle_status(agent_id, update)
+            cls._handle_status(agent_id, update)
         elif isinstance(update, (Message, CallbackButton, CallbackSelection)):
             cls._handle_message(agent_id, update)
         else:
             logger.debug("unhandled_update_type", type=type(update).__name__)
 
     @classmethod
+    @ThreadHelper.background
     async def _handle_status(cls, agent_id: str, status: MessageStatus) -> None:
-        if status.tracker:
-            return
-        agent = await AgentService.get_by_id(agent_id)
-        if not agent or not agent.get("is_active"):
-            return
-        await ConversationService.pause(
-            agent_id, status.from_user.wa_id, minutes=settings.owner_pause_minutes
-        )
-        logger.info(
-            "agent_paused_by_owner",
-            agent_id=agent_id,
-            user=status.from_user.wa_id,
-            minutes=settings.owner_pause_minutes,
-        )
+        try:
+            if status.tracker:
+                return
+            agent = await AgentService.get_by_id(agent_id)
+            if not agent or not agent.get("is_active"):
+                return
+            await ConversationService.pause(
+                agent_id, status.from_user.wa_id, minutes=settings.owner_pause_minutes
+            )
+            logger.info(
+                "agent_paused_by_owner",
+                agent_id=agent_id,
+                user=status.from_user.wa_id,
+                minutes=settings.owner_pause_minutes,
+            )
+        except Exception as exc:
+            logger.error("handle_status_error", agent_id=agent_id, error=str(exc), exc_info=True)
 
     @classmethod
     @ThreadHelper.background
@@ -154,12 +162,14 @@ class WhatsAppChannel(BaseChannel):
     @classmethod
     async def fire_scheduled(cls, ctx: AgentContext, message: str) -> None:
         from app.services.channels.whatsapp.agent import WhatsappAgent
+        from app.services.channels.whatsapp.utils.client import WhatsappClient
         client_id = await cls.resolve_account_ref(ctx.agent_id)
         if not client_id:
             logger.warning("whatsapp_no_connection", agent_id=ctx.agent_id)
             return
         ctx.account_ref = client_id
-        await WhatsappAgent.run(ctx, f"[SCHEDULED] {message}")
+        with WhatsappClient.authorized(ctx.secrets.get("WAMCP_SECRET_KEY", "")):
+            await WhatsappAgent.run(ctx, f"[SCHEDULED] {message}")
 
     @classmethod
     def get_instructions_suffix(cls, ctx: AgentContext) -> str:  # noqa: ARG002

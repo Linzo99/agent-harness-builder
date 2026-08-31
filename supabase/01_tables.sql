@@ -8,6 +8,7 @@ create table public.agents (
   auth_user_id uuid,
   name text,
   system_prompt text default ''::text not null,
+  model text,                                    -- null/empty = free platform model (gpt-oss)
   created_at timestamp with time zone default now(),
   updated_at timestamp with time zone default now(),
   is_active boolean default false not null
@@ -16,7 +17,7 @@ create table public.agents (
 -- Per-(agent, channel) outbound routing handle (e.g. WhatsApp WABA client_id).
 -- Populated opportunistically from inbound webhooks so scheduled fires can
 -- resolve who-sends without binding the agent to any channel.
-create table public.channel_connections (
+create table public.agent_channel_connections (
   agent_id uuid not null,
   channel text not null,
   account_ref text not null,
@@ -153,13 +154,14 @@ alter table public.agent_pauses            add constraint conversation_pauses_pk
 alter table public.agent_scheduled_messages add constraint scheduled_messages_pkey   primary key (id);
 alter table public.agent_secrets           add constraint agent_secrets_pkey         primary key (agent_id, name);
 alter table public.agent_usage_events      add constraint agent_usage_events_pkey    primary key (id);
-alter table public.channel_connections     add constraint channel_connections_pkey   primary key (agent_id, channel);
+alter table public.agent_channel_connections add constraint agent_channel_connections_pkey primary key (agent_id, channel);
 alter table public.user_api_keys           add constraint user_api_keys_pkey         primary key (id);
 
 -- ── Unique constraints ───────────────────────────────────────────────────────
 
 alter table public.agent_mcp_servers add constraint agent_mcp_servers_agent_id_name_key unique (agent_id, name);
 alter table public.user_api_keys     add constraint user_api_keys_key_hash_key          unique (key_hash);
+alter table public.agent_channel_connections add constraint agent_channel_connections_channel_account_ref_key unique (channel, account_ref);
 
 -- ── Check constraints ────────────────────────────────────────────────────────
 
@@ -172,7 +174,7 @@ alter table public.agent_scheduled_messages add constraint scheduled_messages_tr
 
 alter table public.agent_composio_auth     add constraint composio_auth_agent_id_fkey      foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_events            add constraint agent_events_agent_id_fkey       foreign key (agent_id) references public.agents(id) on delete cascade;
-alter table public.channel_connections     add constraint channel_connections_agent_id_fkey foreign key (agent_id) references public.agents(id) on delete cascade;
+alter table public.agent_channel_connections add constraint agent_channel_connections_agent_id_fkey foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_knowledge_bases   add constraint knowledge_bases_agent_id_fkey    foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_knowledge_chunks  add constraint knowledge_chunks_agent_id_fkey   foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_knowledge_chunks  add constraint knowledge_chunks_kb_id_fkey      foreign key (kb_id) references public.agent_knowledge_bases(id) on delete cascade;

@@ -10,6 +10,10 @@ from app.utils.logger import get_logger
 logger = get_logger(__name__)
 T = TypeVar("T")
 
+# Strong refs to in-flight fire-and-forget tasks. Without this, asyncio only
+# holds a weak ref and can garbage-collect a task mid-run (see asyncio docs).
+_background_tasks: set[asyncio.Task] = set()
+
 
 class ThreadHelper:
 
@@ -18,9 +22,15 @@ class ThreadHelper:
         """Decorator: runs the wrapped function as a fire-and-forget asyncio Task."""
         @wraps(func)
         def wrapper(*args, **kwargs):
-            if asyncio.iscoroutinefunction(func):
-                return asyncio.create_task(func(*args, **kwargs))
-            return asyncio.create_task(asyncio.to_thread(func, *args, **kwargs))
+            coro = (
+                func(*args, **kwargs)
+                if asyncio.iscoroutinefunction(func)
+                else asyncio.to_thread(func, *args, **kwargs)
+            )
+            task = asyncio.create_task(coro)
+            _background_tasks.add(task)
+            task.add_done_callback(_background_tasks.discard)
+            return task
         return wrapper
 
     @classmethod

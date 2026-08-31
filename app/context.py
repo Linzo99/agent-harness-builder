@@ -26,6 +26,7 @@ class AgentContext:
     is_paused: bool = False
     channel: str = "whatsapp"
     has_knowledge: bool = False
+    model: str = ""            # "" = free platform model; else "<provider>:<name>"
     secrets: dict[str, str] = field(default_factory=dict)
     mcp_servers: list[dict] = field(default_factory=list)
     composio_connections: list[dict] = field(default_factory=list)
@@ -90,6 +91,7 @@ class AgentContext:
             system_prompt=agent["system_prompt"],
             composio_connections=composio_connections,
             has_knowledge=agent.get("has_knowledge", False),
+            model=agent.get("model") or "",
         )
 
     @classmethod

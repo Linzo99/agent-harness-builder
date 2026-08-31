@@ -23,10 +23,13 @@ async def builder_chat(
         current["auth_user_id"]
     )
 
+    model = await BuilderAgent.get_model(current["id"])
+
     return await VercelAIAdapter.dispatch_request(
         request,
         deps=deps,
         sdk_version=6,
+        model=model,
         agent=BuilderAgent.agent,
         capabilities=capabilities,
         toolsets=BuilderAgent.get_toolsets(),

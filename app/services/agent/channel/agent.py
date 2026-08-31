@@ -5,6 +5,7 @@ from typing import ClassVar
 
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import MCP
+from pydantic_ai.exceptions import UnexpectedModelBehavior
 from pydantic_ai.messages import (
     ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart,
 )
@@ -19,6 +20,7 @@ from app.services.wasm.client import build_wasm_tools
 from app.services.wasm.host import WasmHost
 from app.services.wasm.config import WasiSandboxConfig
 from app.services.agent.channel.tools import search_knowledge
+from app.services.agent.model import MODEL_API_KEY, resolve_model
 from app.utils.agent.log import log_hook
 from app.utils.agent.helpers import resolve_mcp_headers
 from app.utils.logger import get_logger
@@ -89,15 +91,30 @@ class BaseChannelAgent:
         # wasm generated tools
         wasm_tools = cls._build_wasm_tools(ctx)
 
-        result = await cls.agent.run(
-            user_text,
-            deps=deps,
-            output_type=cls.get_output_type(ctx),
-            instructions=cls.get_instructions(ctx),
-            message_history=cls.build_history(ctx.conversation_history),
-            capabilities=capabilities or None,  # type: ignore[arg-type]
-            toolsets=[FunctionToolset([*base_tools, *wasm_tools, *channel_tools])],
-        )
+        model = resolve_model(ctx.model, ctx.secrets.get(MODEL_API_KEY, ""))
+
+        try:
+            result = await cls.agent.run(
+                user_text,
+                model=model,
+                deps=deps,
+                output_type=cls.get_output_type(ctx),
+                instructions=cls.get_instructions(ctx),
+                message_history=cls.build_history(ctx.conversation_history),
+                capabilities=capabilities or None,  # type: ignore[arg-type]
+                toolsets=[FunctionToolset([*base_tools, *wasm_tools, *channel_tools])],
+            )
+        except UnexpectedModelBehavior as exc:
+            # Output retries exhausted (e.g. every send attempt failed). Not a bug —
+            # log concisely (no traceback) and give up on this message.
+            logger.error(
+                "agent_output_error",
+                agent_id=ctx.agent_id,
+                channel=ctx.channel,
+                error=str(exc),
+            )
+            return ""
+
         response = str(result.output)
 
         MessageService.save(ctx.agent_id, ctx.sender, "assistant", response)

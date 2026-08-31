@@ -36,6 +36,9 @@ async def client(monkeypatch):
     # Register the channel (lifespan doesn't run in test clients)
     registry.register(WhatsAppChannel)
     monkeypatch.setattr(WhatsAppChannel, "handle_event", AsyncMock(return_value=None))
+    # Signature verification hits the DB for the per-agent secret; these tests
+    # exercise dispatch, so trust the request. (verify_signature has its own tests.)
+    monkeypatch.setattr(WhatsAppChannel, "verify_signature", AsyncMock(return_value=True))
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
@@ -79,3 +82,45 @@ async def test_health(client):
     resp = await client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["status"] == "ok"
+
+
+# ── signature verification ──────────────────────────────────────────────────
+
+import hashlib
+import hmac
+
+
+def _sign(secret: str, body: bytes) -> str:
+    return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
+async def test_verify_signature_no_secret_trusts(monkeypatch):
+    """No secret provisioned for the agent → not enforced, request trusted."""
+    monkeypatch.setattr(
+        "app.services.channels.whatsapp.utils.wamcp.WaMCPCredentials.get_webhook_secret",
+        AsyncMock(return_value=None),
+    )
+    assert await WhatsAppChannel.verify_signature(AGENT_ID, {}, b"{}") is True
+
+
+async def test_verify_signature_valid(monkeypatch):
+    secret, body = "s3cr3t", b'{"type":"whatsapp"}'
+    monkeypatch.setattr(
+        "app.services.channels.whatsapp.utils.wamcp.WaMCPCredentials.get_webhook_secret",
+        AsyncMock(return_value=secret),
+    )
+    headers = {"X-Signature-256": _sign(secret, body)}
+    assert await WhatsAppChannel.verify_signature(AGENT_ID, headers, body) is True
+
+
+async def test_verify_signature_rejects_bad_sig(monkeypatch):
+    secret, body = "s3cr3t", b'{"type":"whatsapp"}'
+    monkeypatch.setattr(
+        "app.services.channels.whatsapp.utils.wamcp.WaMCPCredentials.get_webhook_secret",
+        AsyncMock(return_value=secret),
+    )
+    # tampered body — signature was for the original
+    headers = {"X-Signature-256": _sign(secret, body)}
+    assert await WhatsAppChannel.verify_signature(AGENT_ID, headers, b'{"type":"evil"}') is False
+    # missing header
+    assert await WhatsAppChannel.verify_signature(AGENT_ID, {}, body) is False

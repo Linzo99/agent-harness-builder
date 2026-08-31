@@ -1,6 +1,8 @@
 """WaMCP HTTP client — outbound transport to the WhatsApp (WaMCP) API."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Optional
 
 import httpx
@@ -14,6 +16,11 @@ from ..types import Button, MessageBody, ListSection, ProductSectionInput
 
 logger = get_logger(__name__)
 
+# The owner's WaMCP tenant api key for the current run. Set via `authorized()`
+# before the agent runs so the LLM-invoked send tools authenticate as the right
+# tenant — without the key ever entering AgentDeps (which reaches Wasm tools).
+_api_key: ContextVar[str] = ContextVar("wamcp_api_key", default="")
+
 
 def _serialize_body(body: MessageBody) -> dict:
     if body.type == "text":
@@ -25,27 +32,48 @@ class WhatsappClient:
     _client: httpx.AsyncClient | None = None
 
     @classmethod
+    @contextmanager
+    def authorized(cls, api_key: str):
+        """Bind the tenant api key for every send within this block."""
+        token = _api_key.set(api_key or "")
+        try:
+            yield
+        finally:
+            _api_key.reset(token)
+
+    @classmethod
     def _get_client(cls) -> httpx.AsyncClient:
         if cls._client is None or cls._client.is_closed:
             cls._client = httpx.AsyncClient(
                 base_url=settings.wamcp_base_url,
-                headers={
-                    "Authorization": f"Bearer {settings.wamcp_api_key}",
-                    "Content-Type": "application/json",
-                },
+                headers={"Content-Type": "application/json"},
                 timeout=settings.whatsapp_api_timeout,
             )
         return cls._client
 
     @classmethod
     async def _post(cls, endpoint: str, payload: dict) -> dict:
+        api_key = _api_key.get()
+        if not api_key:
+            logger.error("wamcp_no_api_key", endpoint=endpoint)
+            raise ModelRetry(f"Messaging failed ({endpoint}): WhatsApp is not connected for this agent")
         try:
-            resp = await cls._get_client().post(f"/{endpoint}", json=payload)
+            resp = await cls._get_client().post(
+                f"/{endpoint}", json=payload,
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
             resp.raise_for_status()
             return resp.json()
         except httpx.HTTPStatusError as exc:
-            logger.error("wamcp_http_error", endpoint=endpoint, status=exc.response.status_code)
-            raise ModelRetry(f"Messaging failed ({endpoint}): {exc.response.text}")
+            body = exc.response.text
+            logger.error(
+                "wamcp_http_error",
+                endpoint=endpoint,
+                status=exc.response.status_code,
+                body=body,
+                payload=payload,
+            )
+            raise ModelRetry(f"Messaging failed ({endpoint}): {body}")
         except Exception as exc:
             logger.error("wamcp_error", endpoint=endpoint, error=str(exc))
             raise ModelRetry(f"Messaging error ({endpoint}): {exc}")

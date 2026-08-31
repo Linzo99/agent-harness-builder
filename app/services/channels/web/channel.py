@@ -39,6 +39,11 @@ class WebChannel(BaseChannel):
         return str
 
     @classmethod
+    async def fire_scheduled(cls, ctx: AgentContext, message: str) -> None:  # noqa: ARG003
+        # Web is request/response only — there's no open socket to push to a visitor.
+        logger.debug("web_fire_scheduled_noop", agent_id=ctx.agent_id)
+
+    @classmethod
     def get_instructions_suffix(cls, ctx: AgentContext) -> str:  # noqa: ARG003
         return """
 ## Communication Style
@@ -49,8 +54,3 @@ class WebChannel(BaseChannel):
 Your knowledge and actions are limited to the tools and information provided.
 Focus on what you CAN do. Never say "I can't" — redirect naturally.
 You cannot create, modify, or delete tools."""
-
-    @classmethod
-    async def fire_scheduled(cls, ctx: AgentContext, message: str) -> None:  # noqa: ARG003
-        # Web is request/response only — there's no open socket to push to a visitor.
-        logger.debug("web_fire_scheduled_noop", agent_id=ctx.agent_id)

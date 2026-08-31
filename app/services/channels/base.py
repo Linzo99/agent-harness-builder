@@ -48,13 +48,16 @@ class BaseChannel(ABC):
         return None
 
     @classmethod
-    def verify_signature(cls, headers: Mapping[str, str], body: bytes) -> bool:
+    async def verify_signature(
+        cls, agent_id: str, headers: Mapping[str, str], body: bytes
+    ) -> bool:
         """Authenticate an inbound webhook before it's dispatched.
 
         Default trusts the request. Channels whose platform signs its webhooks
         (HMAC, shared secret header, …) should override this to verify against
         `headers`/`body` and return False on mismatch — the endpoint rejects
-        with 401 when it does.
+        with 401 when it does. `agent_id` lets a channel look up a per-agent /
+        per-tenant signing secret.
         """
         return True
 

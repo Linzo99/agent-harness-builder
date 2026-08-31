@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import uuid
 
+from app.services.database import KnowledgeService
+
 from .ingestion import ingest_source
 from .markdown import validate_url
 from .storage import safe_filename, upload_file
@@ -18,8 +20,6 @@ def _make_source(source_type: str, **kwargs) -> dict:
 
 
 async def _register(agent_id: str, kb_id: str, source: dict, *, enqueue_only: bool) -> dict:
-    from app.services.database import KnowledgeService
-
     kb = await KnowledgeService.get_base(agent_id, kb_id)
     if not kb:
         raise ValueError(f"Knowledge base {kb_id!r} not found")

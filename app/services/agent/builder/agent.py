@@ -107,6 +107,19 @@ class BuilderAgent:
         ))
 
     @classmethod
+    async def get_model(cls, agent_id: str):
+        """The agent's configured model — the same selection the channel agent runs on.
+
+        Free/no key falls back to the platform default; a paid model uses the owner's
+        stored key. So the builder chat runs on whatever model powers the agent itself.
+        """
+        from app.services.database import AgentService
+        from app.services.agent.model import MODEL_API_KEY, resolve_model
+
+        agent, secrets, _, _ = await AgentService.get_with_data(agent_id)
+        return resolve_model((agent or {}).get("model"), secrets.get(MODEL_API_KEY, ""))
+
+    @classmethod
     async def _prepare(cls, agent_id: str, auth_user_id: str) -> tuple[Path, BuilderDeps, list]:
         """Scaffold crate if needed, return (agent_dir, deps, capabilities)."""
         from app.utils.agent.build import ensure_crate
