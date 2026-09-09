@@ -4,7 +4,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.context import AgentContext, AgentNotFound
-from app.services.database import AgentService, MessageService, ConversationService
+from app.services.database import (
+    AgentService, ConversationService, MessageService, WorkflowStateService,
+)
 
 AGENT = {
     "id": "agent-uuid-001",
@@ -15,6 +17,12 @@ AGENT = {
     "is_active": True,
 }
 SECRETS = {"API_KEY": "sk_live_42"}
+
+
+@pytest.fixture(autouse=True)
+def _stub_workflow_state(monkeypatch):
+    """AgentContext.build reads workflow state; no active flow by default in these tests."""
+    monkeypatch.setattr(WorkflowStateService, "get", AsyncMock(return_value=None))
 
 
 @pytest.fixture

@@ -19,7 +19,9 @@ from app.services.database import MessageService
 from app.services.wasm.client import build_wasm_tools
 from app.services.wasm.host import WasmHost
 from app.services.wasm.config import WasiSandboxConfig
-from app.services.agent.channel.tools import search_knowledge
+from app.services.agent.channel.tools import (
+    clear_workflow_status, search_knowledge, set_workflow_status,
+)
 from app.services.agent.model import MODEL_API_KEY, resolve_model
 from app.utils.agent.log import log_hook
 from app.utils.agent.helpers import resolve_mcp_headers
@@ -44,7 +46,7 @@ class BaseChannelAgent:
 
     @classmethod
     def get_instructions(cls, ctx: AgentContext) -> str:
-        return ctx.system_prompt
+        return f"{ctx.system_prompt}{ctx.workflow_status}"
 
     @classmethod
     def get_output_type(cls, ctx: AgentContext) -> object:  # noqa: ARG003
@@ -52,7 +54,10 @@ class BaseChannelAgent:
 
     @classmethod
     def get_base_tools(cls, ctx: AgentContext) -> list:
-        return [search_knowledge] if ctx.has_knowledge else []
+        tools = [set_workflow_status, clear_workflow_status]
+        if ctx.has_knowledge:
+            tools.append(search_knowledge)
+        return tools
 
     @classmethod
     def get_capabilities(cls, ctx: AgentContext) -> list:

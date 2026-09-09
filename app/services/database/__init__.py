@@ -1,6 +1,7 @@
 from .agents import AgentService
 from .messages import MessageService
 from .conversations import ConversationService
+from .workflow_state import WorkflowStateService
 from .scheduled import ScheduledMessageService
 from .knowledge import KnowledgeService
 from .composio import ComposioAuthService

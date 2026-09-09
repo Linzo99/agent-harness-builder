@@ -70,6 +70,32 @@ files do NOT create tools — build those separately first.
 **End condition** — always state clearly when the workflow is done. Either a
 confirmation message or a tool call result signals completion.
 
+## Keeping your place across turns (workflow status)
+
+Multi-step flows span several messages, and the conversation history alone makes it
+easy to lose track of which step the user reached. The runtime gives every agent two
+built-in tools to checkpoint progress:
+
+- `set_workflow_status(workflow, step, data)` — record the active flow, the current
+  step, and everything gathered so far. Call it when the flow starts and again each
+  time you advance. Pass the **full** `data` bag every time (it replaces the stored
+  one): collected inputs, computed values, and flags.
+- `clear_workflow_status()` — call when the flow completes or the user abandons it.
+
+When a checkpoint exists, the runtime injects it into your instructions as a
+`<workflow_status>` block on the next turn, so you resume from the exact step without
+re-deriving it or re-asking for data already collected.
+
+Reference these tools in your step instructions so the assistant actually calls them,
+e.g.:
+
+```markdown
+1. Ask for their full name. → call set_workflow_status("book-appointment", "awaiting_date", {"name": ...}).
+2. Ask for date/time. Validate it is in the future. → set_workflow_status(..., "awaiting_phone", {"name":..., "date":...}).
+3. Ask for phone. → set_workflow_status(..., "confirming", {...}).
+4. Summarise and confirm. If yes → call the tool, then clear_workflow_status().
+```
+
 ## The `description` frontmatter field
 
 This is the only thing the assistant sees before deciding to load the workflow.

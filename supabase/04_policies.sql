@@ -18,6 +18,7 @@ alter table public.agent_scheduled_messages enable row level security;
 alter table public.agent_secrets            enable row level security;
 alter table public.agent_usage_events       enable row level security;
 alter table public.agent_channel_connections enable row level security;  -- service-role only, no policy
+alter table public.agent_workflow_state     enable row level security;  -- service-role only, no policy
 alter table public.user_api_keys            enable row level security;
 
 -- ── agents — owner-scoped, no DELETE policy ──────────────────────────────────

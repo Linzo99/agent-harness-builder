@@ -97,6 +97,18 @@ create table public.agent_pauses (
   paused_until timestamp with time zone not null
 );
 
+-- Per-conversation workflow checkpoint: which guided flow is active, the current
+-- step, and a free-form data bag (collected inputs, computed values, flags). Lets
+-- the agent resume a multi-step flow without re-deriving it from the transcript.
+create table public.agent_workflow_state (
+  agent_id uuid not null,
+  user_phone text not null,
+  workflow text not null,
+  step text not null default '',
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamp with time zone default now() not null
+);
+
 create table public.agent_scheduled_messages (
   id uuid default gen_random_uuid() not null,
   agent_id uuid not null,
@@ -151,6 +163,7 @@ alter table public.agent_knowledge_chunks  add constraint knowledge_chunks_pkey 
 alter table public.agent_mcp_servers       add constraint agent_mcp_servers_pkey     primary key (id);
 alter table public.agent_messages          add constraint agent_messages_pkey        primary key (id);
 alter table public.agent_pauses            add constraint conversation_pauses_pkey   primary key (agent_id, user_phone);
+alter table public.agent_workflow_state    add constraint agent_workflow_state_pkey  primary key (agent_id, user_phone);
 alter table public.agent_scheduled_messages add constraint scheduled_messages_pkey   primary key (id);
 alter table public.agent_secrets           add constraint agent_secrets_pkey         primary key (agent_id, name);
 alter table public.agent_usage_events      add constraint agent_usage_events_pkey    primary key (id);
@@ -181,6 +194,7 @@ alter table public.agent_knowledge_chunks  add constraint knowledge_chunks_kb_id
 alter table public.agent_mcp_servers       add constraint agent_mcp_servers_agent_id_fkey  foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_messages          add constraint agent_messages_agent_id_fkey     foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_pauses            add constraint conversation_pauses_agent_id_fkey foreign key (agent_id) references public.agents(id) on delete cascade;
+alter table public.agent_workflow_state    add constraint agent_workflow_state_agent_id_fkey foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_scheduled_messages add constraint scheduled_messages_agent_id_fkey foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_secrets           add constraint agent_secrets_agent_id_fkey      foreign key (agent_id) references public.agents(id) on delete cascade;
 alter table public.agent_usage_events      add constraint agent_usage_events_agent_id_fkey foreign key (agent_id) references public.agents(id) on delete cascade;

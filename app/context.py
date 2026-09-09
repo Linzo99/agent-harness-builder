@@ -5,7 +5,11 @@ from typing import Any, ClassVar
 
 from cachetools import TTLCache
 
-from app.services.database import AgentService, MessageService, ConversationService
+import json
+
+from app.services.database import (
+    AgentService, ConversationService, MessageService, WorkflowStateService,
+)
 from app.config import settings
 from app.types.agent import AgentDeps
 
@@ -27,6 +31,7 @@ class AgentContext:
     channel: str = "whatsapp"
     has_knowledge: bool = False
     model: str = ""            # "" = free platform model; else "<provider>:<name>"
+    workflow_status: str = ""  # rendered <workflow_status> block, or "" when no active flow
     secrets: dict[str, str] = field(default_factory=dict)
     mcp_servers: list[dict] = field(default_factory=list)
     composio_connections: list[dict] = field(default_factory=list)
@@ -66,14 +71,18 @@ class AgentContext:
             raise AgentNotFound(f"No active agent {agent_id!r}")
         # When history is supplied (e.g. a scheduled fire starts a fresh thread),
         # skip the get_recent query entirely.
+        # A scheduled fire supplies its own (empty) history and starts a fresh thread,
+        # so there's no in-flight flow to resume — skip the workflow-state read there.
         if conversation_history is None:
-            history, paused = await asyncio.gather(
+            history, paused, wf_state = await asyncio.gather(
                 MessageService.get_recent(agent["id"], sender, settings.history_limit),
                 ConversationService.is_paused(agent["id"], sender),
+                WorkflowStateService.get(agent["id"], sender),
             )
         else:
             history = conversation_history
             paused = await ConversationService.is_paused(agent["id"], sender)
+            wf_state = None
 
         wasm_path, workspace_path = cls._paths(agent["id"])
 
@@ -92,6 +101,25 @@ class AgentContext:
             composio_connections=composio_connections,
             has_knowledge=agent.get("has_knowledge", False),
             model=agent.get("model") or "",
+            workflow_status=cls._render_workflow_status(wf_state),
+        )
+
+    @staticmethod
+    def _render_workflow_status(state: dict | None) -> str:
+        """Render the active flow checkpoint as a <workflow_status> block the model reads
+        to resume. Empty string when no flow is active."""
+        if not state:
+            return ""
+        data = state.get("data") or {}
+        return (
+            "\n\n<workflow_status>\n"
+            f"workflow: {state.get('workflow', '')}\n"
+            f"step: {state.get('step', '')}\n"
+            f"data: {json.dumps(data, ensure_ascii=False)}\n"
+            "Resume this flow from the step above. Do not re-ask for anything already in "
+            "data. Update it with set_workflow_status as you advance, and call "
+            "clear_workflow_status when the flow is complete.\n"
+            "</workflow_status>"
         )
 
     @classmethod

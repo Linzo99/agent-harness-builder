@@ -13,7 +13,11 @@ class WhatsappAgent(BaseChannelAgent):
 
     @classmethod
     def get_instructions(cls, ctx: AgentContext) -> str:
-        return f"{ctx.system_prompt}{WhatsAppChannel.get_instructions_suffix(ctx)}"
+        return (
+            f"{ctx.system_prompt}"
+            f"{WhatsAppChannel.get_instructions_suffix(ctx)}"
+            f"{ctx.workflow_status}"
+        )
 
     @classmethod
     def get_output_type(cls, ctx: AgentContext) -> object:
